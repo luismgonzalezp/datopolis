@@ -7,8 +7,8 @@ import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-sys.path[:0] = [str(ROOT / "skills/data-city/scripts"), str(ROOT / "demo")]
-import data_city as dc  # noqa: E402
+sys.path[:0] = [str(ROOT / "skills/datopolis/scripts"), str(ROOT / "demo")]
+import datopolis as dc  # noqa: E402
 import make_demo  # noqa: E402
 
 

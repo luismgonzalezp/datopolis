@@ -1,13 +1,13 @@
 ---
-name: data-city
-description: Turn a database or spreadsheet into an interactive 3D city that shows where the data is broken (broken references, repeated identifiers, totals that don't add up, possible duplicates, empty columns). Use when the user asks to visualize, explore, audit or find errors in a SQLite database, an Excel file or CSV files, or says "data city" or "ciudad de datos".
+name: datopolis
+description: Turn a database or spreadsheet into an interactive 3D city that shows where the data is broken (broken references, repeated identifiers, totals that don't add up, possible duplicates, empty columns). Use when the user asks to visualize, explore, audit or find errors in a SQLite database, an Excel file or CSV files, or says "datopolis", "data city" or "ciudad de datos".
 ---
 
-# data-city
+# Datopolis
 
 Run the bundled script. It needs Python 3.9+ and nothing else, opens the source read-only and works offline.
 
-    python <this skill's folder>/scripts/data_city.py SOURCE -o city.html
+    python <this skill's folder>/scripts/datopolis.py SOURCE -o city.html
 
 - `SOURCE`: a SQLite file, an `.xlsx`, a `.csv` or a folder of `.csv` files (one table each, headers in the first row).
 - `--lang es` for a page in Spanish. Match the user's language.

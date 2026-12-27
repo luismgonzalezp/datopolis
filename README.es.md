@@ -1,4 +1,4 @@
-# data-city
+# Datópolis
 
 **Convierte tu base de datos o tu Excel en una ciudad 3D. Los datos rotos están ardiendo.**
 
@@ -27,22 +27,22 @@ en un problema: la cámara vuela hasta el edificio y te enseña **la consulta SQ
 **Claude Code**
 
 ```
-/plugin marketplace add luismgonzalezp/data-city
-/plugin install data-city@data-city
+/plugin marketplace add luismgonzalezp/datopolis
+/plugin install datopolis@datopolis
 ```
 
 **Codex, Cursor, Gemini CLI y otros agentes**
 
 ```bash
-npx skills add luismgonzalezp/data-city
+npx skills add luismgonzalezp/datopolis
 ```
 
 **Sin ningún agente** (Python 3.9 o superior, sin instalar nada más)
 
 ```bash
-git clone https://github.com/luismgonzalezp/data-city && cd data-city
+git clone https://github.com/luismgonzalezp/datopolis && cd datopolis
 python demo/make_demo.py
-python skills/data-city/scripts/data_city.py demo/shop.db --lang es -o ciudad.html
+python skills/datopolis/scripts/datopolis.py demo/shop.db --lang es -o ciudad.html
 ```
 
 Lee SQLite, `.xlsx`, `.csv` y carpetas de `.csv`. Con PostgreSQL, MySQL u Oracle, exporta las tablas a CSV.
@@ -56,13 +56,13 @@ Lee SQLite, `.xlsx`, `.csv` y carpetas de `.csv`. Con PostgreSQL, MySQL u Oracle
 ## ¿Funciona?
 
 La tienda de ejemplo tiene 55.000 registros inventados con errores puestos a propósito. Los
-[tests](tests/test_data_city.py) comprueban que el script encuentra exactamente esos, ni uno más ni uno menos, y que
+[tests](tests/test_datopolis.py) comprueban que el script encuentra exactamente esos, ni uno más ni uno menos, y que
 todas las consultas se pueden ejecutar a mano.
 
 **Límites.** Hace cinco comprobaciones: una ciudad sin fuegos no demuestra que los datos estén bien. Las relaciones que
 la base de datos no declara se deducen por el nombre de las columnas, y se indica. Aún no está probada con cientos de
 tablas ni con millones de registros. Si se equivoca con tus datos,
-[abre una incidencia](https://github.com/luismgonzalezp/data-city/issues).
+[abre una incidencia](https://github.com/luismgonzalezp/datopolis/issues).
 
 ## Por qué
 

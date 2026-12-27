@@ -25,4 +25,4 @@ jobs:
       - name: Finds exactly the planted errors
         run: python -B -m unittest discover -s tests
       - name: Builds the demo page
-        run: python -B demo/make_demo.py && python -B skills/data-city/scripts/data_city.py demo/shop.db -o demo-city.html && test -s demo-city.html
+        run: python -B demo/make_demo.py && python -B skills/datopolis/scripts/datopolis.py demo/shop.db -o demo-city.html && test -s demo-city.html

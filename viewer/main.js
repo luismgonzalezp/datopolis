@@ -7,7 +7,7 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 
 const D = window.CITY, es = D.lang === 'es', $ = id => document.getElementById(id), nf = n => n.toLocaleString(es ? 'es-ES' : 'en-US', { useGrouping: 'always' });
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-document.documentElement.lang = D.lang; document.title = D.title + ' · data-city';
+document.documentElement.lang = D.lang; document.title = D.title + ' · datopolis';
 const pct = i => { const p = 100 * i.count / i.of; return p < 100 && p > 99 ? '>99' : Math.round(p); };
 const TX = {
   orphan: i => es ? [`${nf(i.count)} referencias rotas`, `${i.table}.${i.column} apunta a registros de ${i.ref} que no existen`] : [`${nf(i.count)} broken references`, `${i.table}.${i.column} points to ${i.ref} records that do not exist`],

@@ -1,4 +1,4 @@
-# data-city
+# Datopolis
 
 **Turn your database or spreadsheet into a 3D city. Broken data is on fire.**
 
@@ -27,22 +27,22 @@ the camera flies to the building and shows **the SQL query that proves it**.
 **Claude Code**
 
 ```
-/plugin marketplace add luismgonzalezp/data-city
-/plugin install data-city@data-city
+/plugin marketplace add luismgonzalezp/datopolis
+/plugin install datopolis@datopolis
 ```
 
 **Codex, Cursor, Gemini CLI and other agents**
 
 ```bash
-npx skills add luismgonzalezp/data-city
+npx skills add luismgonzalezp/datopolis
 ```
 
 **No agent at all** (Python 3.9+, nothing to install)
 
 ```bash
-git clone https://github.com/luismgonzalezp/data-city && cd data-city
+git clone https://github.com/luismgonzalezp/datopolis && cd datopolis
 python demo/make_demo.py
-python skills/data-city/scripts/data_city.py demo/shop.db -o city.html
+python skills/datopolis/scripts/datopolis.py demo/shop.db -o city.html
 ```
 
 Reads SQLite, `.xlsx`, `.csv` and folders of `.csv`. For PostgreSQL, MySQL or Oracle, export the tables to CSV.
@@ -55,12 +55,12 @@ Reads SQLite, `.xlsx`, `.csv` and folders of `.csv`. For PostgreSQL, MySQL or Or
 
 ## Does it work?
 
-The demo shop has 55,000 invented rows with errors planted on purpose. The [tests](tests/test_data_city.py) check that
+The demo shop has 55,000 invented rows with errors planted on purpose. The [tests](tests/test_datopolis.py) check that
 the script finds exactly those, no more and no fewer, and that every query can be run by hand.
 
 **Limits.** It runs five checks: a city without fires is not proof that the data is right. Relationships that are not
 declared in the database are guessed from column names, and marked as guessed. Not tested yet with hundreds of tables
-or millions of rows. If it gets your data wrong, [open an issue](https://github.com/luismgonzalezp/data-city/issues).
+or millions of rows. If it gets your data wrong, [open an issue](https://github.com/luismgonzalezp/datopolis/issues).
 
 ## Why
 

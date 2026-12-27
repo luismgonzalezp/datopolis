@@ -1,6 +1,6 @@
-"""data-city: turn a database or spreadsheet into a 3D city and show where the data is broken.
+"""datopolis: turn a database or spreadsheet into a 3D city and show where the data is broken.
 
-Usage: python data_city.py SOURCE [-o city.html] [--lang en|es] [--anonymous] [--json]
+Usage: python datopolis.py SOURCE [-o city.html] [--lang en|es] [--anonymous] [--json]
 SOURCE: a SQLite file, an .xlsx file, a .csv file, or a folder of .csv files.
 
 Standard library only. The source is opened read-only and nothing leaves this computer.
@@ -328,7 +328,7 @@ def main():
         sys.exit("no tables with data found")
     if a.anonymous:
         anonymise(city)
-    city.update(title=a.title or ("data-city" if a.anonymous else a.source.stem), lang=a.lang)
+    city.update(title=a.title or ("datopolis" if a.anonymous else a.source.stem), lang=a.lang)
     if a.json:
         print(json.dumps(city, ensure_ascii=False, indent=1))
         return
