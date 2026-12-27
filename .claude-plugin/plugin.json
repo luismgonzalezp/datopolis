@@ -1,0 +1,10 @@
+{
+  "name": "data-city",
+  "version": "0.1.0",
+  "description": "Turn your database or spreadsheet into a 3D city and see where the data is broken. Every problem comes with the SQL query that proves it.",
+  "author": { "name": "Luis González Peralta", "url": "https://luisgonzalezperalta.com/" },
+  "homepage": "https://github.com/luismgonzalezp/data-city",
+  "repository": "https://github.com/luismgonzalezp/data-city",
+  "license": "MIT",
+  "keywords": ["database", "data-quality", "visualization", "3d", "threejs", "sqlite", "excel", "csv"]
+}

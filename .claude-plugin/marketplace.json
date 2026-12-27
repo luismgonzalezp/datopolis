@@ -1,0 +1,14 @@
+{
+  "name": "data-city",
+  "description": "Your database as a 3D city.",
+  "owner": { "name": "Luis González Peralta", "url": "https://luisgonzalezperalta.com/" },
+  "plugins": [
+    {
+      "name": "data-city",
+      "source": "./",
+      "description": "Turn a SQLite database, Excel file or CSV files into a 3D city where broken data is on fire, with the SQL query that proves each problem.",
+      "category": "data",
+      "tags": ["database", "data-quality", "visualization", "3d"]
+    }
+  ]
+}

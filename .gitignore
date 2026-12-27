@@ -1,0 +1,15 @@
+__pycache__/
+node_modules/
+.env
+.env.*
+.dev.vars
+*.db
+*-city.html
+.DS_Store
+Thumbs.db
+*.pyc
+*.sqlite
+*.sqlite3
+*.xlsx
+*.csv
+*PRIVADO*
