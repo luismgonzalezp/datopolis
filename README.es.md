@@ -7,7 +7,8 @@
 [English](README.md) · [Instalar en cualquier agente](AGENTS.md)
 
 Dile a tu agente *«convierte tienda.db en una ciudad de datos»* y tendrás un archivo HTML que puedes recorrer. Haz clic
-en un problema: la cámara vuela hasta el edificio y te enseña **la consulta SQL que lo demuestra**.
+en un problema: la cámara vuela hasta el edificio y te enseña **la consulta SQL que lo demuestra**. En una hoja de cálculo, también **las filas
+que debes mirar**.
 
 ## Nada es decorado
 
@@ -47,11 +48,14 @@ python skills/datopolis/scripts/datopolis.py demo/shop.db --lang es -o ciudad.ht
 
 Lee SQLite, `.xlsx`, `.csv` y carpetas de `.csv`. Con PostgreSQL, MySQL u Oracle, exporta las tablas a CSV.
 
+Las hojas de cálculo pueden estar como las escribe la gente: con títulos encima de la cabecera, una fila de total al final
+o pestañas que no son listados. Te dice qué ha dejado fuera.
+
 ## Tus datos se quedan contigo
 
 - El script abre los datos en **solo lectura** y no se conecta a internet. La página, tampoco.
 - La página contiene nombres de tablas y columnas y hasta cinco identificadores de ejemplo por problema.
-  Usa `--anonymous` antes de compartirla: oculta nombres, consultas y ejemplos, pero los recuentos siguen a la vista.
+  Usa `--anonymous` antes de compartirla: oculta nombres, consultas, ejemplos y números de fila, pero los recuentos siguen a la vista.
 
 ## ¿Funciona?
 
@@ -60,8 +64,8 @@ La tienda de ejemplo tiene 55.000 registros inventados con errores puestos a pro
 todas las consultas se pueden ejecutar a mano.
 
 **Límites.** Hace cinco comprobaciones: una ciudad sin fuegos no demuestra que los datos estén bien. Las relaciones que
-la base de datos no declara se deducen por el nombre de las columnas, y se indica. Aún no está probada con cientos de
-tablas ni con millones de registros. Si se equivoca con tus datos,
+la base de datos no declara se deducen por el nombre de las columnas, y se indica. Probada con un Excel de 135.000 filas
+(unos 10 segundos), aún no con cientos de tablas ni con millones de registros. Si se equivoca con tus datos,
 [abre una incidencia](https://github.com/luismgonzalezp/datopolis/issues).
 
 ## Por qué

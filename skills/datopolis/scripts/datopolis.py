@@ -12,12 +12,16 @@ import json
 import re
 import sqlite3
 import sys
+import unicodedata
 import zipfile
+from collections import Counter
 from pathlib import Path
 from xml.etree import ElementTree as ET
 
 HERE = Path(__file__).resolve().parent
 TOTAL_NAMES = {"total", "total_amount", "importe_total", "importe", "amount"}
+ID_WORDS = {"id", "code", "cod", "codigo", "num", "number", "numero", "no", "n", "ref", "referencia", "key", "clave"}
+JOIN_WORDS = {"de", "del", "la", "el", "los", "las", "of", "the"}
 KIND_NAMES = {"type", "kind", "tipo", "entity", "collection", "entidad", "coleccion"}
 LINE_NAMES = {"line_total", "subtotal", "amount", "importe", "importe_linea", "total"}
 
@@ -39,12 +43,34 @@ def value(s):
     return s
 
 
+def is_text(v):
+    return isinstance(value(v), str)
+
+
+def find_header(rows):
+    """Position of the header row: people often write a title above it. None if the sheet is not a list."""
+    width = Counter(sum(c not in ("", None) for c in r) for _, r in rows[:60]).most_common(1)[0][0]
+    for i, (_, r) in enumerate(rows[:30]):
+        full = [c for c in r if c not in ("", None)]
+        if len(full) >= width * .6 and (i == 0 or sum(map(is_text, full)) >= len(full) * .6):
+            return i
+    return None
+
+
 def add_table(db, name, rows):
-    rows = [r for r in rows if any(c not in ("", None) for c in r)]
+    """rows: [(row number in the source, cells)]. The row number is kept as the rowid. Returns a note or None."""
+    rows = [(n, r) for n, r in rows if any(c not in ("", None) for c in r)]
     if not rows:
-        return
+        return "empty"
+    start = find_header(rows)
+    if start is None or start == len(rows) - 1:
+        return "not a list"
+    note, body = None, rows[start + 1:]
+    last = [c for c in body[-1][1] if c not in ("", None)]
+    if len(body) > 2 and re.match(r"(sub|gran |grand )?total", str(last[0]).strip(), re.I) and len(last) < len(body[-2][1]):
+        note, body = f"total in row {body[-1][0]} left out", body[:-1]
     head, seen = [], set()
-    for i, h in enumerate(rows[0]):
+    for i, h in enumerate(rows[start][1]):
         h = str(h or f"column_{i + 1}").strip()
         base, n = h, 2
         while h.lower() in seen:
@@ -53,8 +79,9 @@ def add_table(db, name, rows):
         head.append(h)
     db.execute(f"CREATE TABLE {q(name)} ({', '.join(q(h) for h in head)})")
     w = len(head)
-    db.executemany(f"INSERT INTO {q(name)} VALUES ({','.join('?' * w)})",
-                   [[value(c) for c in (list(r) + [None] * w)[:w]] for r in rows[1:]])
+    db.executemany(f"INSERT INTO {q(name)} (rowid, {', '.join(q(h) for h in head)}) VALUES (?{',?' * w})",
+                   [[n] + [value(c) for c in (list(r) + [None] * w)[:w]] for n, r in body])
+    return note
 
 
 def read_csv(path):
@@ -65,7 +92,8 @@ def read_csv(path):
         text = raw.decode("cp1252")
     first = text.split("\n", 1)[0]
     delim = max(",;\t|", key=first.count)
-    return list(csv.reader(text.splitlines(), delimiter=delim))
+    reader = csv.reader(text.splitlines(), delimiter=delim)
+    return [(reader.line_num, row) for row in reader]
 
 
 def read_xlsx(path):
@@ -97,35 +125,65 @@ def read_xlsx(path):
                         cells[col] = "".join(t.text or "" for t in c.iter(f"{{{ns['m']}}}t"))
                     elif v is not None:
                         cells[col] = v.text
-                rows.append([cells.get(i) for i in range(max(cells) + 1)] if cells else [])
+                rows.append((int(row.get("r") or len(rows) + 1), [cells.get(i) for i in range(max(cells) + 1)] if cells else []))
             yield sh.get("name"), rows
 
 
 def open_source(src):
+    """Returns (connection, notes). notes is None for a database; for spreadsheets, what was left out and why."""
     if src.is_dir() or src.suffix.lower() in (".csv", ".xlsx"):
-        db = sqlite3.connect(":memory:")
+        db, notes = sqlite3.connect(":memory:"), {}
         if src.suffix.lower() == ".xlsx":
-            for name, rows in read_xlsx(src):
-                add_table(db, name, rows)
+            sheets = read_xlsx(src)
         else:
-            for f in sorted(src.glob("*.csv")) if src.is_dir() else [src]:
-                add_table(db, f.stem, read_csv(f))
-        return db
+            sheets = ((f.stem, read_csv(f)) for f in (sorted(src.glob("*.csv")) if src.is_dir() else [src]))
+        for name, rows in sheets:
+            note = add_table(db, name, rows)
+            if note:
+                notes[name] = note
+        return db, notes
     if src.read_bytes()[:15] != b"SQLite format 3":
         sys.exit(f"{src.name}: not a SQLite, .xlsx or .csv source")
-    return sqlite3.connect(src.resolve().as_uri() + "?mode=ro", uri=True)
+    return sqlite3.connect(src.resolve().as_uri() + "?mode=ro", uri=True), None
 
 
 # ------------------------------------------------------------------ analysis
-def singulars(name):
-    n = name.lower()
-    out = {n}
-    if n.endswith("ies"):
-        out.add(n[:-3] + "y")
-    if n.endswith("es"):
-        out.add(n[:-2])
-    if n.endswith("s"):
-        out.add(n[:-1])
+def words(name):
+    """'Nº Factura', 'factura_id' and 'FacturaId' -> comparable lists of words, without accents."""
+    n = re.sub(r"\b[nN]\W?[ºo°]\W", "num ", str(name) + " ")
+    n = re.sub(r"(?<=[a-z0-9])(?=[A-Z])", " ", unicodedata.normalize("NFKD", n))
+    n = "".join(c for c in n if not unicodedata.combining(c)).lower()
+    return [w for w in re.split(r"[^a-z0-9]+", n) if w and w not in JOIN_WORDS]
+
+
+def singulars(w):
+    out = {w}
+    if w.endswith("ies"):
+        out.add(w[:-3] + "y")
+    if w.endswith("es"):
+        out.add(w[:-2])
+    if w.endswith("s"):
+        out.add(w[:-1])
+    return out
+
+
+def entity(column):
+    """(does the name say it is an identifier?, what it identifies): 'ID Cliente' -> (True, 'cliente')."""
+    ws = words(column)
+    rest = [w for w in ws if w not in ID_WORDS]
+    if len(rest) == len(ws) and ws and len(ws[-1]) > 4 and ws[-1].endswith("id"):
+        return True, " ".join(ws[:-1] + [ws[-1][:-2]])
+    return len(rest) < len(ws), " ".join(rest)
+
+
+def forms(table):
+    """Names a column can use for a table: 'Líneas de pedido' -> 'linea pedido', 'linea'..."""
+    ws = words(table)
+    out = {""}
+    for w in ws:
+        out = {f"{a} {b}".strip() for a in out for b in singulars(w)}
+    if len(ws) > 1 and re.search(r"\s(de|del|of)\s", table, re.I):
+        out |= singulars(ws[0])
     return out
 
 
@@ -174,7 +232,7 @@ def expand_documents(db):
     return defs
 
 
-def analyse(db):
+def analyse(db, sheets=False):
     def one(sql):
         return db.execute(sql).fetchone()[0]
 
@@ -193,8 +251,10 @@ def analyse(db):
         declared = [c[1] for c in sorted((c for c in info if c[5]), key=lambda c: c[5])]
         key = declared[0] if len(declared) == 1 else None
         if not declared:
-            wanted = {"id"} | {f"{s}{sep}id" for s in singulars(t) for sep in ("", "_")}
-            key = next((c["name"] for c in cols if c["name"].lower() in wanted), None)
+            ids = [(c, *entity(c["name"])) for c in cols]
+            key = next((c["name"] for c, i, e in ids if i and (not e or e in forms(t))), None)
+            if not key and ids and ids[0][1] and ids[0][0]["distinct"] >= .9 * max(1, one(f"SELECT COUNT(*) FROM {q(t)}")):
+                key = ids[0][0]["name"]
         tables[t] = {"name": t, "rows": one(f"SELECT COUNT(*) FROM {q(t)}"), "cols": cols, "key": key,
                      "declared": bool(declared)}
 
@@ -211,10 +271,12 @@ def analyse(db):
                               "refCol": parts[0][4] or tables[ref]["key"], "inferred": False})
             seen.update(p[3] for p in parts)
         for c in info["cols"]:
-            word = re.sub(r"(?<=.)_?id$", "", c["name"], flags=re.I).lower()
             if c["name"] in seen or c["name"] == info["key"]:
                 continue
-            ref = next((n for n in tables if n != t and word in singulars(n) and tables[n]["key"]), None)
+            what = entity(c["name"])[1]
+            ref = what and (next((n for n in tables if n != t and tables[n]["key"] and what in forms(n)), None) or
+                            next((n for n in tables if n != t and tables[n]["key"] and entity(tables[n]["key"])[1] and
+                                  words(tables[n]["key"]) == words(c["name"])), None))
             if ref:
                 links.append({"table": t, "col": c["name"], "ref": ref, "refCol": tables[ref]["key"], "inferred": True})
 
@@ -223,8 +285,10 @@ def analyse(db):
         used = [f"{q(n)} AS (\n  {d}\n)" for n, d in docs.items() if re.search(rf"(FROM|JOIN) {re.escape(q(n))}", sql)]
         return ("WITH " + ",\n".join(used) + "\n" if used else "") + sql
 
-    def report(kind, table, column, sql, of, **extra):
+    def report(kind, table, column, sql, of, where="", **extra):
         rows = db.execute(sql).fetchall()
+        if rows and sheets and where:  # spreadsheet users need the row, not the query
+            extra["rows"] = [n for n, in db.execute(where + " LIMIT 8")]
         if rows:
             issues.append({"type": kind, "table": table, "column": column, "count": len(rows), "of": of,
                            "sql": runnable(sql), "sample": [str(r[0]) for r in rows[:5]], **extra})
@@ -243,7 +307,7 @@ def analyse(db):
         ln["broken"] = bad
         good.append(ln)
         if bad:
-            report("orphan", ln["table"], ln["col"], sql, used, ref=ln["ref"], inferred=ln["inferred"])
+            report("orphan", ln["table"], ln["col"], sql, used, sql.replace(f"SELECT c.{c}", "SELECT c.rowid", 1), ref=ln["ref"], inferred=ln["inferred"])
     links = good
 
     for t, info in tables.items():
@@ -253,19 +317,22 @@ def analyse(db):
             d = next(c for c in info["cols"] if c["name"] == key)["distinct"]
             if d >= info["rows"] * .9:
                 report("dupkey", t, key, f"SELECT {q(key)}, COUNT(*) FROM {q(t)}\nWHERE {q(key)} IS NOT NULL "
-                                         f"GROUP BY {q(key)} HAVING COUNT(*) > 1", d)
+                                         f"GROUP BY {q(key)} HAVING COUNT(*) > 1", d,
+                       f"SELECT rowid FROM {q(t)} WHERE {q(key)} IN (SELECT {q(key)} FROM {q(t)} GROUP BY 1 HAVING COUNT(*) > 1) "
+                       f"ORDER BY {q(key)}, rowid")
         # 3. Same content under different identifiers: possible double entry
         rest = [c["name"] for c in info["cols"] if c["name"] != key]
         if key and len(rest) >= 3:
             cl = ", ".join(q(c) for c in rest)
             report("duprow", t, key, f"SELECT MIN({q(key)}), COUNT(*) FROM {q(t)}\nGROUP BY {cl} "
-                                     f"HAVING COUNT(DISTINCT {q(key)}) > 1", info["rows"])
+                                     f"HAVING COUNT(DISTINCT {q(key)}) > 1", info["rows"],
+                   f"SELECT MAX(rowid) FROM {q(t)} GROUP BY {cl} HAVING COUNT(DISTINCT {q(key)}) > 1 ORDER BY 1")
 
     # 4. Totals that differ from the sum of their lines, only where most of them do match
     for ln in links:
         p, ch = tables[ln["ref"]], tables[ln["table"]]
-        tot = next((c["name"] for c in p["cols"] if c["name"].lower() in TOTAL_NAMES), None)
-        lin = next((c["name"] for c in ch["cols"] if c["name"].lower() in LINE_NAMES), None)
+        tot = next((c["name"] for c in p["cols"] if "_".join(words(c["name"])) in TOTAL_NAMES), None)
+        lin = next((c["name"] for c in ch["cols"] if "_".join(words(c["name"])) in LINE_NAMES), None)
         if not (tot and lin):
             continue
         base = (f"SELECT p.{q(ln['refCol'])}, p.{q(tot)}, ROUND(SUM(c.{q(lin)}), 2) AS lines\n"
@@ -274,7 +341,8 @@ def analyse(db):
         n = one(f"SELECT COUNT(*) FROM ({base})")
         sql = base + f" HAVING ABS(p.{q(tot)} - SUM(c.{q(lin)})) > 0.009"
         if n >= 5 and one(f"SELECT COUNT(*) FROM ({sql})") <= n * .3:
-            report("total", p["name"], tot, sql, n, ref=ch["name"])
+            report("total", p["name"], tot, sql, n, sql.replace("SELECT p.", "SELECT p.rowid, p.", 1).join(["SELECT rowid FROM (", ")"]),
+                   ref=ch["name"])
 
     # 5. Columns that are mostly empty
     for t, info in tables.items():
@@ -295,6 +363,7 @@ def anonymise(city):
     city["empty"] = [f"Empty {i + 1}" for i in range(len(city["empty"]))]
     for i in city["issues"]:
         i.update(column=cn[i["table"], i["column"]], sql="", sample=[])
+        i.pop("rows", None)
         if "ref" in i:
             i["ref"] = tn[i["ref"]]
         i["table"] = tn[i["table"]]
@@ -321,8 +390,8 @@ def main():
         sys.stdout.reconfigure(encoding="utf-8")
     if not a.source.exists():
         sys.exit(f"not found: {a.source}")
-    db = open_source(a.source)
-    city = analyse(db)
+    db, notes = open_source(a.source)
+    city = analyse(db, notes is not None)
     db.close()
     if not city["tables"]:
         sys.exit("no tables with data found")
@@ -338,7 +407,10 @@ def main():
     print(f"{out}: {len(city['tables'])} tables, {sum(t['rows'] for t in city['tables'])} rows, {len(city['issues'])} findings"
           + (f"; {len(city['empty'])} empty tables not drawn" if city["empty"] else ""))
     for i in city["issues"]:
-        print(f"- {i['type']}: {i['table']}.{i['column']} -> {i['count']} of {i['of']}")
+        print(f"- {i['type']}: {i['table']}.{i['column']} -> {i['count']} of {i['of']}"
+              + (f" (rows {', '.join(map(str, i['rows']))}{'...' if i['count'] > len(i['rows']) else ''})" if i.get("rows") else ""))
+    if notes and not a.anonymous:
+        print("Left out: " + "; ".join(f"{n} ({why})" for n, why in notes.items()))
 
 
 if __name__ == "__main__":

@@ -20,7 +20,7 @@ class T(unittest.TestCase):
         cls.path = cls.dir / "shop.db"
         make_demo.build(cls.path)
         cls.before = cls.path.read_bytes()
-        db = dc.open_source(cls.path)
+        db, _ = dc.open_source(cls.path)
         cls.city = dc.analyse(db)
         db.close()
 
@@ -29,9 +29,9 @@ class T(unittest.TestCase):
         cls.tmp.cleanup()
 
     def run_on(self, src):
-        db = dc.open_source(src)
+        db, self.notes = dc.open_source(src)
         try:
-            return dc.analyse(db)
+            return dc.analyse(db, self.notes is not None)
         finally:
             db.close()
 
@@ -51,7 +51,7 @@ class T(unittest.TestCase):
 
     def test_source_is_untouched_and_read_only(self):
         self.assertEqual(self.path.read_bytes(), self.before)
-        db = dc.open_source(self.path)
+        db, _ = dc.open_source(self.path)
         with self.assertRaises(sqlite3.OperationalError):
             db.execute("DELETE FROM orders")
         db.close()
@@ -97,6 +97,28 @@ class T(unittest.TestCase):
         db = sqlite3.connect(f)  # the query must work on the untouched source
         self.assertEqual(db.execute(c["issues"][0]["sql"]).fetchall(), [("c77",)])
         db.close()
+
+    def test_spreadsheets_as_people_write_them(self):
+        d = self.dir / "messy"
+        d.mkdir()
+        (d / "Clientes.csv").write_text("LISTADO DE CLIENTES;;\n\nCódigo cliente;Razón social;Población\n" +
+                                        "".join(f"C{i:03d};Empresa {i};Soria\n" for i in range(20)), encoding="utf-8")
+        (d / "Facturas.csv").write_text("Nº factura;Código cliente;Total\n" + "".join(
+            f"F{i if i != 7 else 6:03d};C{i if i != 3 else 900:03d};10\n" for i in range(20)) + "TOTAL;;200\n", encoding="utf-8")
+        (d / "Resumen.csv").write_text("INFORME;;\n;Ventas;200\n;Clientes;20\n", encoding="utf-8")
+        c = self.run_on(d)
+        self.assertEqual({t["name"]: (t["rows"], t["key"]) for t in c["tables"]},
+                         {"Clientes": (20, "Código cliente"), "Facturas": (20, "Nº factura")})
+        self.assertEqual([(i["type"], i["table"], i["count"], i["rows"]) for i in c["issues"]],
+                         [("orphan", "Facturas", 1, [5]), ("dupkey", "Facturas", 1, [8, 9])])  # rows as Excel shows them
+        self.assertEqual(set(self.notes), {"Facturas", "Resumen"})
+
+    def test_column_names(self):
+        for name in ("ID Cliente", "Código de cliente", "cliente_id", "ClienteId", "clienteid", "N.º cliente", "Cod. Cliente"):
+            self.assertEqual(dc.entity(name), (True, "cliente"), name)
+        self.assertEqual(dc.entity("Ciudad"), (False, "ciudad"))
+        self.assertIn("linea", dc.forms("Líneas de pedido"))
+        self.assertNotIn("order", dc.forms("order_lines"))
 
     def test_anonymous_hides_every_name_and_value(self):
         c = dc.anonymise(self.run_on(self.path))

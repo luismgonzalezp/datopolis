@@ -7,7 +7,7 @@
 [Español](README.es.md) · [Install in any agent](AGENTS.md)
 
 Tell your agent *"turn shop.db into a data city"* and you get one HTML file you can fly through. Click a problem:
-the camera flies to the building and shows **the SQL query that proves it**.
+the camera flies to the building and shows **the SQL query that proves it**. In a spreadsheet, also **the rows to look at**.
 
 ## Nothing is decoration
 
@@ -47,11 +47,14 @@ python skills/datopolis/scripts/datopolis.py demo/shop.db -o city.html
 
 Reads SQLite, `.xlsx`, `.csv` and folders of `.csv`. For PostgreSQL, MySQL or Oracle, export the tables to CSV.
 
+Spreadsheets can be as people write them: titles above the header, a total row at the end, sheets that are not lists.
+It tells you what it left out.
+
 ## Your data stays with you
 
 - The script opens the source **read-only** and makes no network requests. Neither does the page.
 - The page contains table names, column names and up to five sample identifiers per problem.
-  Use `--anonymous` before sharing it: it hides names, queries and samples, but still shows the counts.
+  Use `--anonymous` before sharing it: it hides names, queries, samples and row numbers, but still shows the counts.
 
 ## Does it work?
 
@@ -59,8 +62,8 @@ The demo shop has 55,000 invented rows with errors planted on purpose. The [test
 the script finds exactly those, no more and no fewer, and that every query can be run by hand.
 
 **Limits.** It runs five checks: a city without fires is not proof that the data is right. Relationships that are not
-declared in the database are guessed from column names, and marked as guessed. Not tested yet with hundreds of tables
-or millions of rows. If it gets your data wrong, [open an issue](https://github.com/luismgonzalezp/datopolis/issues).
+declared in the database are guessed from column names, and marked as guessed. Tested with an Excel file of 135,000
+rows (about 10 seconds), not yet with hundreds of tables or millions of rows. If it gets your data wrong, [open an issue](https://github.com/luismgonzalezp/datopolis/issues).
 
 ## Why
 
